@@ -1,0 +1,1 @@
+export default {content:['./index.html','./src/**/*.tsx'],theme:{extend:{colors:{ink:'#050505',coal:'#111111',soft:'#A1A1A1',silver:'#C0C0C0'},fontFamily:{display:['Syne','sans-serif'],body:['Manrope','sans-serif']}}}};
