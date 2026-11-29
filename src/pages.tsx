@@ -64,7 +64,7 @@ export function Submit() {
     e.preventDefault();
     const form = e.currentTarget, data = new FormData(form);
     if (!site.formEndpoint) {
-      const body = Array.from(data.entries()).map(([k,v])=>`${k}: ${v}`).join('\n');
+            const body = [...fields.map(x=>x[0]),'message'].map(k=>`${k}: ${data.get(k)}`).join('\n');
       window.location.href = `mailto:${site.email}?subject=Demo submission&body=${encodeURIComponent(body)}`;
       return setStatus('Your email app should open. Press send there to finish your submission.');
     }
