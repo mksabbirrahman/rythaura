@@ -1,0 +1,60 @@
+media:
+  - {name: covers, label: Cover art, input: public/covers, output: /covers, categories: [image]}
+  - {name: artists, label: Artist photos, input: public/artists, output: /artists, categories: [image]}
+content:
+  - name: releases
+    label: Music
+    type: file
+    path: src/data/releases.json
+    format: json
+    list: true
+    fields:
+      - {name: id, label: ID, type: uuid}
+      - {name: title, label: Song title, type: string, required: true}
+      - {name: artistId, label: Artist name (exactly as in Artists), type: string, required: true}
+      - {name: date, label: Release date, type: date, required: true}
+      - {name: genre, label: Genre, type: string, required: true}
+      - {name: artwork, label: Artwork, type: image, required: true, options: {media: covers}}
+      - name: links
+        label: Streaming links
+        type: object
+        fields:
+          - {name: Spotify, type: string}
+          - {name: Apple Music, type: string}
+          - {name: YouTube Music, type: string}
+          - {name: Deezer, type: string}
+          - {name: YouTube, type: string}
+  - name: artists
+    label: Artists
+    type: file
+    path: src/data/artists.json
+    format: json
+    list: true
+    fields:
+      - {name: id, label: ID, type: uuid}
+      - {name: name, label: Name, type: string, required: true}
+      - {name: bio, label: Short biography, type: text, required: true}
+      - {name: photo, label: Photo, type: image, required: true, options: {media: artists}}
+      - name: links
+        label: Social links
+        type: object
+        fields:
+          - {name: Facebook, type: string}
+          - {name: Instagram, type: string}
+          - {name: YouTube, type: string}
+          - {name: Spotify, type: string}
+  - name: site
+    label: Contact and social
+    type: file
+    path: src/data/site.json
+    format: json
+    fields:
+      - {name: email, type: string, required: true}
+      - {name: formEndpoint, label: Form endpoint, type: string}
+      - name: social
+        type: object
+        fields:
+          - {name: Facebook, type: string}
+          - {name: Instagram, type: string}
+          - {name: YouTube, type: string}
+          - {name: Spotify, type: string}

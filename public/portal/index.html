@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RythAura Records</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#050505;--card:#111111;--ink:#ffffff;--mute:#a1a1a1;--gold:#c0c0c0;--line:#333333}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,sans-serif}
+header,main{max-width:760px;margin:auto;padding:16px}
+h1,h2,h3{font-family:Syne,sans-serif;font-weight:400;margin:.4em 0}h1{color:var(--gold);font-size:2.2rem}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+button,input,textarea,select{font:inherit;border-radius:6px;border:1px solid var(--line);padding:9px 12px;background:var(--card);color:var(--ink)}
+button{cursor:pointer}button.main,button[aria-current]{background:var(--gold);color:#000;border-color:var(--gold);font-weight:600}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+form{display:grid;gap:10px;margin:12px 0 28px}label{display:grid;gap:4px;color:var(--mute)}
+article{border-top:1px solid var(--line);padding:16px 0;overflow-wrap:anywhere}a{color:var(--gold)}p{margin:.4em 0}.mute{color:var(--mute)}
+.bar{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin:8px 0}.bar i{height:8px;background:var(--line)}.bar i.on{background:var(--gold)}
+#msg{position:fixed;bottom:12px;left:12px;right:12px;text-align:center;color:var(--gold);pointer-events:none}
+</style></head><body>
+<header><a href="../"><img src="../logo.png" alt="Back to RythAura website" height="64"></a><h1>Artist portal</h1><nav id="nav"></nav></header><main id="app">Loading…</main><div id="msg" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// Paste your Supabase values here. Leave empty for demo mode.
+const SUPABASE_URL = '', SUPABASE_KEY = '';  // anon/publishable key only, never the secret key
+
+const sb = SUPABASE_URL ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+const STAGES = ['Submitted','In review','Mixing','Scheduled','Released'];
+const ALL = [...STAGES,'Changes needed'];
+let me = sb ? null : 'demo', admin = false, view = 'artists', editing = null;
+let db = {profiles:[],tracks:[],notes:[]};
+try { if (!sb) db = JSON.parse(localStorage.getItem('ra')) || db; } catch {}
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';');
+const link = (u,t) => /^https?:\/\//i.test(u||'') ? `<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : '';
+const toast = t => { $('#msg').textContent = t; setTimeout(()=>$('#msg').textContent='',4000); };
+const saveDemo = () => { try { localStorage.setItem('ra', JSON.stringify(db)); } catch {} };
+
+async function load(){
+  if (!sb) return;
+  for (const t of ['profiles','tracks','notes']) {
+    if (t==='notes' && !me) { db.notes=[]; continue; }
+    let q = sb.from(t).select('*');
+    if (t==='notes') q = q.eq('user_id', me);
+    if (t!=='profiles') q = q.order('id',{ascending:false});
+    const {data,error} = await q;
+    if (error) toast(error.message);
+    db[t] = data || [];
+  }
+  admin = me ? !!(await sb.rpc('is_admin')).data : false;
+}
+const demoNote = message => db.notes.unshift({id:Date.now()+1,user_id:'demo',message});
+
+async function write(table,row,id){
+  if (sb) {
+    const {error} = table==='profiles' ? await sb.from(table).upsert(row)
+      : id ? await sb.from(table).update(row).eq('id',id)
+      : await sb.from(table).insert(row);
+    if (error) { toast(error.message); return false; }
+  } else if (table==='profiles') db.profiles = [row];
+  else if (id) {
+    const t = db.tracks.find(x=>x.id==id);
+    const changed = row.status && (row.status!==t.status || row.label_note!==t.label_note);
+    Object.assign(t,row);
+    if (changed) demoNote(`"${t.title}" is now: ${t.status}. ${t.label_note||''}`);
+  } else { db.tracks.unshift({id:Date.now(),status:STAGES[0],...row}); demoNote(`"${row.title}" was submitted.`); }
+  saveDemo(); await load(); return true;
+}
+
+const field = (name,text,val='',attr='') => `<label>${text}<input name="${name}" value="${esc(val)}" ${attr}></label>`;
+const bar = s => `<div class="bar" aria-hidden="true">${STAGES.map((_,i)=>`<i class="${i<=STAGES.indexOf(s)?'on':''}"></i>`).join('')}</div><p><b>${esc(s)}</b></p>`;
+const artistName = id => db.profiles.find(p=>p.id===id)?.name || 'Unknown artist';
+
+const views = {
+  artists: () => '<h2>Artists</h2>' + (db.profiles.map(p=>`<article><h3>${esc(p.name)}</h3><p class="mute">${esc(p.genre)}</p><p>${esc(p.bio)}</p>${link(p.link,'Listen')}
+    ${db.tracks.filter(t=>t.artist_id===p.id&&t.status==='Released').map(t=>`<p>♪ ${esc(t.title)} ${link(t.audio_url,'Play')}</p>`).join('')}</article>`).join('') || '<p>No artists yet. Create your profile to appear here.</p>'),
+  music: () => {
+    if (!db.profiles.some(p=>p.id===me)) return '<p>Save your profile first, then submit music.</p>';
+    const e = db.tracks.find(t=>t.id==editing) || {};
+    return `<h2>${editing?'Edit track':'Submit a track'}</h2><form data-f="track">${field('title','Title',e.title,'required')}${field('audio_url','Audio link (Drive, SoundCloud)',e.audio_url,'type="url" required')}${field('notes','Notes for the label',e.notes)}<button class="main">${editing?'Save changes':'Submit track'}</button></form>
+    <h2>Progress</h2>` + (db.tracks.filter(t=>t.artist_id===me).map(t=>`<article><h3>${esc(t.title)}</h3>${bar(t.status)}<p>${esc(t.label_note)}</p>${link(t.audio_url,'Open file')} <button data-edit="${t.id}">Edit</button></article>`).join('') || '<p>No tracks submitted yet.</p>');
+  },
+  profile: () => { const p = db.profiles.find(x=>x.id===me) || {};
+    return `<h2>Your profile</h2><form data-f="profile">${field('name','Artist name',p.name,'required')}${field('genre','Genre',p.genre)}<label>Bio<textarea name="bio" rows="4">${esc(p.bio)}</textarea></label>${field('link','Music or social link',p.link,'type="url"')}<button class="main">Save profile</button></form>`; },
+  alerts: () => '<h2>Notifications</h2>' + (db.notes.map(n=>`<article>${esc(n.message)}</article>`).join('') || '<p>Nothing new.</p>'),
+  desk: () => '<h2>Label desk</h2>' + (db.tracks.map(t=>`<article><h3>${esc(t.title)}</h3><p class="mute">${esc(artistName(t.artist_id))}. ${esc(t.notes)}</p>${link(t.audio_url,'Open file')}
+    <form data-f="desk" data-id="${t.id}"><label>Status<select name="status">${ALL.map(s=>`<option ${s===t.status?'selected':''}>${s}</option>`).join('')}</select></label>${field('label_note','Message to artist',t.label_note)}<button class="main">Update and notify</button></form></article>`).join('') || '<p>No submissions yet.</p>'),
+  login: () => '<h2>Artist sign in</h2><form data-f="login">'+field('email','Email','','type="email" required')+'<button class="main">Email me a sign-in link</button></form>'
+};
+
+function render(){
+  const tabs = [['artists','Artists']];
+  if (me) tabs.push(['music','My music'],['profile','Profile'],['alerts',`Alerts (${db.notes.length})`]); else tabs.push(['login','Sign in']);
+  if (admin || !sb) tabs.push(['desk','Label desk']);
+  if (sb && me) tabs.push(['out','Sign out']);
+  $('#nav').innerHTML = tabs.map(([k,t])=>`<button data-v="${k}" ${k===view?'aria-current="page"':''}>${t}</button>`).join('');
+  $('#app').innerHTML = (sb?'':'<p class="mute">Demo mode: data stays in this browser only.</p>') + views[view]();
+}
+
+document.addEventListener('click', async e => {
+  const {v,edit} = e.target.dataset;
+  if (v==='out') { await sb.auth.signOut(); return location.reload(); }
+  if (v) { view=v; editing=null; await load(); render(); }
+  if (edit) { editing=edit; render(); scrollTo(0,0); }
+});
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, kind = f.dataset.f, d = Object.fromEntries(new FormData(f));
+  if (kind==='login') {
+    const {error} = await sb.auth.signInWithOtp({email:d.email, options:{emailRedirectTo:location.href.split('#')[0]}});
+    return toast(error ? error.message : 'Check your email for the link.');
+  }
+  const ok = kind==='profile' ? await write('profiles',{id:me,...d})
+    : kind==='desk' ? await write('tracks',d,f.dataset.id)
+    : await write('tracks', editing ? d : {artist_id:me,...d}, editing);
+  if (ok) { editing=null; render(); toast('Saved'); }
+});
+(async()=>{ if (sb) me = (await sb.auth.getSession()).data.session?.user.id || null; await load(); render(); })();
+</script></body></html>

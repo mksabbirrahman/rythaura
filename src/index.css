@@ -1,0 +1,10 @@
+@tailwind base;@tailwind components;@tailwind utilities;
+body{@apply bg-ink text-soft font-body}
+h1,h2,h3{@apply font-display text-white tracking-tight}
+h2{@apply text-4xl md:text-6xl mb-10}
+:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.btn{@apply inline-block px-6 py-3 border border-silver text-white font-semibold transition hover:bg-white hover:text-ink}
+.solid{@apply bg-white text-ink hover:bg-silver}
+.field{@apply w-full bg-coal border border-white/20 p-3 text-white mt-1}
+.page{animation:in .4s ease}@keyframes in{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
