@@ -56,7 +56,7 @@ async function write(table,row,id){
       : id ? await sb.from(table).update(row).eq('id',id)
       : await sb.from(table).insert(row);
     if (error) { toast(error.message); return false; }
-  } else if (table==='profiles') db.profiles = [row];
+  } else if (table==='profiles') db.profiles = [{...db.profiles[0],...row}];
   else if (id) {
     const t = db.tracks.find(x=>x.id==id);
     const changed = row.status && (row.status!==t.status || row.label_note!==t.label_note);
@@ -71,8 +71,8 @@ const bar = s => `<div class="bar" aria-hidden="true">${STAGES.map((_,i)=>`<i cl
 const artistName = id => db.profiles.find(p=>p.id===id)?.name || 'Unknown artist';
 
 const views = {
-  artists: () => '<h2>Artists</h2>' + (db.profiles.map(p=>`<article><h3>${esc(p.name)}</h3><p class="mute">${esc(p.genre)}</p><p>${esc(p.bio)}</p>${link(p.link,'Listen')}
-    ${db.tracks.filter(t=>t.artist_id===p.id&&t.status==='Released').map(t=>`<p>♪ ${esc(t.title)} ${link(t.audio_url,'Play')}</p>`).join('')}</article>`).join('') || '<p>No artists yet. Create your profile to appear here.</p>'),
+  artists: () => '<h2>Artists</h2>' + (db.profiles.filter(p=>p.approved).map(p=>`<article><h3>${esc(p.name)}</h3><p class="mute">${esc(p.genre)}</p><p>${esc(p.bio)}</p>${link(p.link,'Listen')}
+    ${db.tracks.filter(t=>t.artist_id===p.id&&t.status==='Released').map(t=>`<p>♪ ${esc(t.title)} ${link(t.audio_url,'Play')}</p>`).join('')}</article>`).join('') || '<p>No approved artists yet.</p>'),
   music: () => {
     if (!db.profiles.some(p=>p.id===me)) return '<p>Save your profile first, then submit music.</p>';
     const e = db.tracks.find(t=>t.id==editing) || {};
@@ -80,9 +80,9 @@ const views = {
     <h2>Progress</h2>` + (db.tracks.filter(t=>t.artist_id===me).map(t=>`<article><h3>${esc(t.title)}</h3>${bar(t.status)}<p>${esc(t.label_note)}</p>${link(t.audio_url,'Open file')} <button data-edit="${t.id}">Edit</button></article>`).join('') || '<p>No tracks submitted yet.</p>');
   },
   profile: () => { const p = db.profiles.find(x=>x.id===me) || {};
-    return `<h2>Your profile</h2><form data-f="profile">${field('name','Artist name',p.name,'required')}${field('genre','Genre',p.genre)}<label>Bio<textarea name="bio" rows="4">${esc(p.bio)}</textarea></label>${field('link','Music or social link',p.link,'type="url"')}<button class="main">Save profile</button></form>`; },
+    return `<h2>Your profile</h2><p>${p.approved?'Approved and public.':'Profiles appear publicly only after the label approves them.'}</p><form data-f="profile">${field('name','Artist name',p.name,'required')}${field('genre','Genre',p.genre)}<label>Bio<textarea name="bio" rows="4">${esc(p.bio)}</textarea></label>${field('link','Music or social link',p.link,'type="url"')}<button class="main">Save profile</button></form>`; },
   alerts: () => '<h2>Notifications</h2>' + (db.notes.map(n=>`<article>${esc(n.message)}</article>`).join('') || '<p>Nothing new.</p>'),
-  desk: () => '<h2>Label desk</h2>' + (db.tracks.map(t=>`<article><h3>${esc(t.title)}</h3><p class="mute">${esc(artistName(t.artist_id))}. ${esc(t.notes)}</p>${link(t.audio_url,'Open file')}
+  desk: () => '<h2>Artist approval</h2>' + (db.profiles.map(p=>`<article><h3>${esc(p.name)}</h3><p class="mute">${esc(p.genre)}. ${esc(p.bio)}</p>${link(p.link,'Open link')} <button data-approve="${esc(p.id)}" data-to="${p.approved?'':'1'}">${p.approved?'Hide profile':'Approve'}</button></article>`).join('') || '<p>No profiles yet.</p>') + '<h2>Submissions</h2>' + (db.tracks.map(t=>`<article><h3>${esc(t.title)}</h3><p class="mute">${esc(artistName(t.artist_id))}. ${esc(t.notes)}</p>${link(t.audio_url,'Open file')}
     <form data-f="desk" data-id="${t.id}"><label>Status<select name="status">${ALL.map(s=>`<option ${s===t.status?'selected':''}>${s}</option>`).join('')}</select></label>${field('label_note','Message to artist',t.label_note)}<button class="main">Update and notify</button></form></article>`).join('') || '<p>No submissions yet.</p>'),
   login: () => '<h2>Artist sign in</h2><form data-f="login">'+field('email','Email','','type="email" required')+'<button class="main">Email me a sign-in link</button></form>'
 };
@@ -97,7 +97,13 @@ function render(){
 }
 
 document.addEventListener('click', async e => {
-  const {v,edit} = e.target.dataset;
+  const {v,edit,approve,to} = e.target.dataset;
+  if (approve) {
+    const approved = !!to;
+    if (sb) { const {error} = await sb.from('profiles').update({approved}).eq('id',approve); if (error) return toast(error.message); }
+    else { db.profiles.find(p=>p.id===approve).approved = approved; saveDemo(); }
+    await load(); render();
+  }
   if (v==='out') { await sb.auth.signOut(); return location.reload(); }
   if (v) { view=v; editing=null; await load(); render(); }
   if (edit) { editing=edit; render(); scrollTo(0,0); }
