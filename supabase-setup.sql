@@ -1,6 +1,6 @@
 -- Run once in Supabase > SQL Editor
 create table admins (user_id uuid primary key references auth.users);
-create table profiles (id uuid primary key references auth.users, name text not null, genre text, bio text, link text);
+create table profiles (id uuid primary key references auth.users, name text not null, genre text, bio text, link text, approved boolean not null default false);
 create table tracks (id bigint generated always as identity primary key, artist_id uuid not null references profiles,
   title text not null, audio_url text not null, notes text, status text not null default 'Submitted', label_note text);
 create table notes (id bigint generated always as identity primary key, user_id uuid not null references auth.users, message text not null);

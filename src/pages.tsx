@@ -6,20 +6,20 @@ import site from './data/site.json';
 export function Home() {
   const f = releases[0];
   return <>
-    <section className="grid md:grid-cols-2 gap-12 items-center min-h-[70vh]">
-      <div>
-        <h1 className="text-[13vw] md:text-7xl lg:text-8xl font-extrabold">RYTHAURA</h1>
-        <p className="font-display text-white text-xl md:text-2xl my-4">WHERE RHYTHM MEETS AURA.</p>
-        <p className="max-w-md mb-8">An independent music label dedicated to discovering, developing, and distributing music without boundaries.</p>
+    <section className="hero">
+      <div className="hero-copy">
+        <p className="eyebrow">Independent Music Label</p>
+        <h1>Where rhythm<br/><em>meets aura.</em></h1>
+        <p className="hero-description">An independent label discovering, developing, and distributing music without boundaries.</p>
         <div className="flex flex-wrap gap-3"><a className="btn solid" href="#/releases">Explore Releases</a><a className="btn" href="#/submit">Submit Your Music</a></div>
       </div>
-      {f ? <Card r={f}/> : <div className="border border-white/15 bg-black p-8 md:p-14"><img src="logo.png" alt="RythAura RA logo" className="w-full"/></div>}
+      {f ? <div className="hero-feature"><div className="feature-label"><span>Featured release</span><span>{f.genre}</span></div><Card r={f}/></div> : <div className="hero-logo"><img src="logo.png" alt="RythAura" /></div>}
     </section>
-    <section className="mt-24"><h2>Latest releases</h2><Grid n={6}/></section>
+    <section className="section releases-section"><div className="section-heading"><div><p className="eyebrow">From the catalogue</p><h2>Latest releases</h2></div><a className="text-link" href="#/releases">View all releases</a></div><Grid n={6}/></section>
   </>;
 }
 const Grid = ({n}:{n?:number}) => releases.length
-  ? <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-8">{releases.slice(0,n).map(r=><Card key={r.id} r={r}/>)}</div>
+  ? <div className="grid">{releases.slice(0,n).map(r=><Card key={r.id} r={r}/>)}</div>
   : <Empty text="Our first releases are on the way."/>;
 
 export function Releases({id}:{id?:string}) {
