@@ -22,7 +22,7 @@ article{border-top:1px solid var(--line);padding:16px 0;overflow-wrap:anywhere}a
 // Paste your Supabase values here. Leave empty for demo mode.
 const SUPABASE_URL = '', SUPABASE_KEY = '';  // anon/publishable key only, never the secret key
 
-const sb = SUPABASE_URL ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+const SUPABASE_URL = 'https://isrrdycqvjzgxlkhqoby.supabase.co', SUPABASE_KEY = 'sb_publishable_vRrMAWL7v8OcZOe8a9cnXw_N9nA3gXt';
 const STAGES = ['Submitted','In review','Mixing','Scheduled','Released'];
 const ALL = [...STAGES,'Changes needed'];
 let me = sb ? null : 'demo', admin = false, view = 'artists', editing = null;
